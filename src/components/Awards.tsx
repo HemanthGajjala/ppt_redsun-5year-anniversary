@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Trophy, Award, Star, ArrowLeft, Sparkles, ChevronLeft, ChevronRight, Crown, Zap } from 'lucide-react';
+import { Trophy, Award, Star, ArrowLeft, Sparkles, ChevronLeft, ChevronRight, Crown, Zap, Play, Pause, Volume2 } from 'lucide-react';
 
 interface AwardData {
   name: string;
@@ -17,14 +17,25 @@ export function Awards({ onBack }: AwardsProps) {
   const [currentAwardIndex, setCurrentAwardIndex] = useState(0);
   const [revealedAwards, setRevealedAwards] = useState<Set<number>>(new Set());
   const [isRevealing, setIsRevealing] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentAudioName, setCurrentAudioName] = useState('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     audioRef.current = new Audio();
     audioRef.current.volume = 0.7;
     
+    // Listen for audio end
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setCurrentAudioName('');
+    };
+    
+    audioRef.current.addEventListener('ended', handleEnded);
+    
     return () => {
       if (audioRef.current) {
+        audioRef.current.removeEventListener('ended', handleEnded);
         audioRef.current.pause();
         audioRef.current = null;
       }
@@ -70,17 +81,31 @@ export function Awards({ onBack }: AwardsProps) {
     }
   ];
 
-  const playRevealSound = (audioUrl: string) => {
+  const playRevealSound = (audioUrl: string, awardName: string) => {
     if (audioRef.current) {
       audioRef.current.src = audioUrl;
       audioRef.current.currentTime = 0;
       audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+      setIsPlaying(true);
+      setCurrentAudioName(awardName);
+    }
+  };
+
+  const togglePlayPause = () => {
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        audioRef.current.play().catch(e => console.log('Audio play failed:', e));
+        setIsPlaying(true);
+      }
     }
   };
 
   const handleReveal = () => {
     if (!revealedAwards.has(currentAwardIndex)) {
-      playRevealSound(awards[currentAwardIndex].audioUrl);
+      playRevealSound(awards[currentAwardIndex].audioUrl, awards[currentAwardIndex].name);
       setIsRevealing(true);
       
       setTimeout(() => {
@@ -764,18 +789,32 @@ export function Awards({ onBack }: AwardsProps) {
         )}
       </AnimatePresence>
 
-      {/* Instructions for adding custom audio */}
-      <div className="fixed bottom-4 right-4 bg-gray-900/90 border border-orange-500/30 rounded-lg p-4 text-sm text-gray-300 max-w-md z-50 backdrop-blur-sm">
-        <p className="text-orange-400 mb-2">🎵 How to Add Your South Indian BGM:</p>
-        <ol className="list-decimal list-inside space-y-1 text-xs">
-          <li>Download audio from the YouTube links you provided</li>
-          <li>Convert them to MP3 format</li>
-          <li>Add the files to your project (e.g., in an /audio folder)</li>
-          <li>Update the audioUrl paths in Awards.tsx (lines 30-67)</li>
-          <li>Replace '/audio/award1.mp3' with your actual file paths</li>
-        </ol>
-        <p className="text-yellow-300 mt-2 text-xs">Note: YouTube videos cannot be used directly as audio sources.</p>
-      </div>
+      {/* Audio Control */}
+      <AnimatePresence>
+        {(isPlaying || currentAudioName) && (
+          <motion.div
+            initial={{ opacity: 0, y: 50 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 50 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gradient-to-r from-gray-900/95 to-gray-800/95 border border-orange-500/50 rounded-full px-6 py-3 backdrop-blur-sm z-50 flex items-center gap-4 shadow-lg shadow-orange-500/20"
+          >
+            <Volume2 className="w-5 h-5 text-orange-400" />
+            <span className="text-orange-200 text-sm max-w-[200px] truncate">{currentAudioName}</span>
+            <motion.button
+              onClick={togglePlayPause}
+              className="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-400 hover:to-red-400 transition-all"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              {isPlaying ? (
+                <Pause className="w-5 h-5 text-white" fill="white" />
+              ) : (
+                <Play className="w-5 h-5 text-white ml-0.5" fill="white" />
+              )}
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
